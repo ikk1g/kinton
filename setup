@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+source scripts/i18n.sh
+if [[ ${1:-} == --version ]]; then echo "Kinton $(<VERSION)"; exit 0; fi
+source scripts/platform.sh
+source scripts/deps.sh
+source /etc/os-release
+os=$(detect_os "$ID" "${ID_LIKE:-}")
+wm=$(detect_wm)
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kinton"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+bin="$HOME/.local/bin/kinton"
+action=menu
+yes=0
+integrate=1
+for arg in "$@"; do
+    case "$arg" in
+        install|doctor|status|update) action=$arg ;;
+        --yes|-y) yes=1; if [[ $action == menu ]]; then action=install; fi ;;
+        --no-bind) integrate=0 ;;
+        -h|--help) echo './setup [install|update|doctor|status] [--yes] [--no-bind]'; exit ;;
+        *) msg "Unknown option: $arg" "Opción desconocida: $arg" >&2; exit 2 ;;
+    esac
+done
+ok=1
+socket=${WAYLAND_DISPLAY:-}
+if [[ $socket != /* ]]; then socket="${XDG_RUNTIME_DIR:-/run/user/$UID}/$socket"; fi
+[[ $os != unknown && $wm != unknown && -S $socket ]] || ok=0
+if [[ $os == nixos && -d $cfg/runtime/bin ]]; then export PATH="$cfg/runtime/bin:$PATH"; fi
+backend=$(detect_backend)
+cat <<'ART'
+
+    _  __ ___ _   _ _____ ___  _   _
+   | |/ /|_ _| \ | |_   _/ _ \| \ | |
+   | ' /  | ||  \| | | || | | |  \| |
+   | . \  | || |\  | | || |_| | |\  |
+   |_|\_\|___|_| \_| |_| \___/|_| \_|
+
+ART
+msg '   WALLPAPER PICKER   /   WAYLAND' '   SELECTOR DE FONDOS   /   WAYLAND'
+echo '   -----------------------------------'
+row() {
+    local label
+    label=$(msg "$1" "$2")
+    printf '   %s%*s%s\n' "$label" "$((13-${#label}))" '' "$3"
+}
+unknown=$(msg unknown desconocido)
+row System Sistema "${PRETTY_NAME:-$ID} (${os/unknown/$unknown})"
+row Compositor Compositor "${wm/unknown/$unknown}"
+row Backend Gestor "${backend/standalone/$(msg standalone autónomo)}"
+row Session Sesión "${WAYLAND_DISPLAY:-$(msg 'no Wayland' 'sin Wayland')}"
+if ((ok)); then
+    row Platform Plataforma "$(msg Supported Compatible)"
+else
+    row Platform Plataforma "$(msg 'Unknown platform or no Wayland session' 'No reconocida o sin sesión Wayland')"
+fi
+if ((integrate)) && [[ $action != menu ]]; then
+    row Shortcut Atajo "$(msg 'Super+Alt+W if available' 'Super+Alt+W si está libre')"
+fi
+if [[ -f $cfg/.kinton ]]; then row Installed Instalado "$cfg"; fi
+echo
+if [[ $action == menu ]]; then
+    msg '   [1] Install / update with Super+Alt+W' '   [1] Instalar / actualizar con Super+Alt+W'
+    msg '   [2] Diagnostics' '   [2] Diagnóstico'
+    msg '   [3] Install without editing compositor settings' '   [3] Instalar sin editar el compositor'
+    msg '   [0] Quit' '   [0] Salir'
+    read -rp '   > ' choice || exit 1
+    case $choice in 1) action=install; yes=1 ;; 2) action=doctor ;; 3) action=install; yes=1; integrate=0 ;; 0) exit ;; *) exit 2 ;; esac
+fi
+if [[ $action == status ]]; then exit $((1-ok)); fi
+if [[ $action == doctor ]]; then
+    for cmd in qs matugen ffmpeg python3 curl jq fc-match; do
+        if command -v "$cmd" >/dev/null; then echo "[OK] $cmd"; else msg "[--] Missing $cmd" "[--] Falta $cmd"; ok=0; fi
+    done
+    if has_font; then echo '[OK] Material Symbols Rounded'; else msg '[--] Missing font' '[--] Falta la fuente'; ok=0; fi
+    if [[ -x $bin && -f $cfg/shell.qml ]]; then
+        echo "[OK] $bin"
+        qs -p "$cfg" ipc show >/dev/null 2>&1 && msg '[OK] IPC active' '[OK] IPC activo' || msg '[--] Kinton stopped' '[--] Kinton detenido'
+    else msg '[--] Not installed' '[--] Sin instalar'; ok=0; fi
+    exit $((1-ok))
+fi
+((ok)) || { msg 'Run setup from Hyprland, Niri, Mango or Umbriel on Arch, Void or NixOS.' 'Ejecuta setup desde Hyprland, Niri, Mango o Umbriel en Arch, Void o NixOS.'; exit 1; }
+((EUID != 0)) || { msg 'Run setup as a regular user.' 'Ejecuta setup como usuario normal.'; exit 1; }
+[[ ! -L $cfg && ( ! -e $cfg || -f $cfg/.kinton ) ]] || { msg "Directory belongs to another application: $cfg" "Directorio ajeno: $cfg"; exit 1; }
+if [[ -e $bin || -L $bin ]]; then
+    [[ -L $bin && $(readlink "$bin") == "$cfg/bin/kinton" ]] || { msg "Unrelated command: $bin" "Comando ajeno: $bin"; exit 1; }
+fi
+if ((!yes)); then
+    read -rp "$(msg 'Install dependencies and Kinton for this user? [y/N]' '¿Instalar dependencias y Kinton para este usuario? [s/N]') " ans
+    [[ $ans == [sSyY] ]] || exit 0
+fi
+if [[ -e $data/applications/kinton.desktop ]] && ! grep -Fq "$bin" "$data/applications/kinton.desktop"; then
+    msg "Unrelated launcher: $data/applications/kinton.desktop" "Lanzador ajeno: $data/applications/kinton.desktop" >&2
+    exit 1
+fi
+mkdir -p "$cfg" "$HOME/.local/bin" "$data/applications"
+touch "$cfg/.kinton"
+install_deps
+backend=$(detect_backend)
+if [[ -f $cfg/shell.qml ]]; then qs -p "$cfg" kill &>/dev/null || true; fi
+tar --exclude=__pycache__ --exclude=colors/Colors.json -cf - bin colors components modules scripts services settings shaders shell.qml LICENSE NOTICE VERSION | tar -C "$cfg" -xf -
+ln -sfn "$cfg/bin/kinton" "$bin"
+KINTON_BACKEND="$backend" python3 scripts/integrate.py "$wm" "$integrate"
+"$bin" daemon
+for _ in {1..30}; do
+    if qs -p "$cfg" ipc show 2>/dev/null | grep wallpaper >/dev/null; then
+        msg "Kinton is ready. Open the application menu or run $bin toggle" "Kinton listo. Abre el menú de aplicaciones o ejecuta $bin toggle"
+        exit 0
+    fi
+    sleep .1
+done
+msg 'Kinton IPC is unresponsive. Check kinton log.' 'El IPC de Kinton no responde. Consulta kinton log.' >&2
+exit 1

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Deriva un tema de Omarchy de la paleta del wallpaper y lo aplica.
+#
+#   omarchy-wallpaper-theme FILE
+#
+# matugen saca los colores del fondo, se escriben como colors.toml del tema
+# ~/.config/omarchy/themes/matugen, y `omarchy theme set` renderiza con ellos
+# todas las plantillas de Omarchy (terminales, barras, bordes de Hyprland,
+# btop, borde de ventana...). El fondo no se toca: OMARCHY_THEME_SKIP_BACKGROUND
+# lo deja como está.
+set -euo pipefail
+
+THEME=matugen
+THEME_DIR="$HOME/.config/omarchy/themes/$THEME"
+
+file=${1:-}
+[[ -n $file ]] || { echo "Uso: omarchy-wallpaper-theme FILE" >&2; exit 1; }
+[[ -f $file ]] || { echo "omarchy-wallpaper-theme: no existe '$file'" >&2; exit 1; }
+file=$(realpath "$file")
+
+mkdir -p "$THEME_DIR/backgrounds"
+
+# Un fotograma quieto del fondo: matugen no lee vídeos, y a un GIF/WebP
+# animado le basta su primer fotograma. Uno nuevo por invocación: un caché
+# con nombre fijo se quedaría con el fondo anterior.
+still=$(mktemp --suffix=.png)
+trap 'rm -f "$still"' EXIT
+case ${file,,} in
+    *.mp4 | *.webm | *.mkv | *.mov | *.m4v | *.avi)
+        ffmpeg -nostdin -loglevel error -y -ss 1 -i "$file" -frames:v 1 "$still" 2>/dev/null ||
+            ffmpeg -nostdin -loglevel error -y -i "$file" -frames:v 1 "$still" 2>/dev/null || true
+        ;;
+esac
+[[ -s $still ]] || magick "$file[0]" "$still" 2>/dev/null || true
+[[ -s $still ]] || { echo "omarchy-wallpaper-theme: no pude leer '$file'" >&2; exit 1; }
+
+# Claro u oscuro según el brillo medio del fondo. Sin el alfa: una imagen con
+# transparencia mide en premultiplicado y saldría mucho más clara de lo que es.
+lum=$(magick "$still" -alpha remove -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null || echo 0)
+mode=dark
+# LC_ALL=C: con un locale con coma decimal, awk no compara "0,94" con 0.55.
+LC_ALL=C awk -v l="${lum:-0}" 'BEGIN { exit !(l > 0.55) }' && mode=light
+
+# El color dominante del fondo; si matugen no elige uno, la media de la imagen.
+src=$(matugen image "$still" --prefer saturation --json hex --mode "$mode" -q 2>/dev/null |
+    jq -r --arg m "$mode" '.colors.source_color[$m].color // empty' || true)
+if [[ -z ${src:-} ]]; then
+    src="#$(magick "$still" -resize 1x1\! -format "%[hex:u.p{0,0}]" info: 2>/dev/null | cut -c1-6)"
+fi
+[[ $src =~ ^\#[0-9A-Fa-f]{6}$ ]] ||
+    { echo "omarchy-wallpaper-theme: no pude sacar un color de '$file'" >&2; exit 1; }
+
+json=$(matugen color hex "$src" --json hex --mode "$mode" -q 2>/dev/null) ||
+    { echo "omarchy-wallpaper-theme: matugen no pudo generar la paleta" >&2; exit 1; }
+
+c() { jq -r --arg m "$mode" --arg k "$1" '.colors[$k][$m].color' <<<"$json"; }
+b() { jq -r --arg m "$mode" --arg k "$1" '.base16[$k][$m].color' <<<"$json"; }
+strip() { local h=${1#\#}; printf '%s' "$h"; }
+
+# Los papeles M3 van a los nombres de Omarchy; la rampa ANSI viene de base16.
+# Omarchy deriva por su cuenta los *_bright, *_background y *_foreground que
+# falten, así que aquí solo van los que tienen un color propio.
+cat >"$THEME_DIR/colors.toml" <<EOF
+# Generado por omarchy-wallpaper-theme desde:
+# $file
+mode = "$mode"
+
+background     = "$(c background)"
+foreground     = "$(c on_surface)"
+muted          = "$(c outline)"
+accent         = "$(c primary)"
+selection      = "$(c surface_container_highest)"
+
+red            = "$(b base08)"
+orange         = "$(b base09)"
+yellow         = "$(b base0a)"
+green          = "$(b base0b)"
+cyan           = "$(b base0c)"
+blue           = "$(b base0d)"
+magenta        = "$(b base0e)"
+brown          = "$(b base0f)"
+
+hyprland_active_border   = "rgb($(strip "$(c primary)")) rgb($(strip "$(c on_surface)")) rgb($(strip "$(c primary)")) 45deg"
+hyprland_inactive_border = "rgba($(strip "$(c outline_variant)")99)"
+EOF
+
+# El tema lleva el fondo del que salió, enlazado en vez de copiado: aplicarlo
+# a mano en el selector no cambia el wallpaper ni deja al tema sin fondo (sin
+# uno, Omarchy dibujaría su sello). El nombre conserva la extensión, que es lo
+# que distingue un vídeo de una imagen.
+rm -f "$THEME_DIR"/backgrounds/*
+ln -sfn "$file" "$THEME_DIR/backgrounds/wallpaper.${file##*.}"
+magick "$still" -resize 800x -quality 85 "$THEME_DIR/preview.png" 2>/dev/null || true
+
+# El tema sin tocar el fondo: el wallpaper ya lo puso quien nos llamó.
+OMARCHY_THEME_SKIP_BACKGROUND=1 omarchy theme set "$THEME" </dev/null >/dev/null 2>&1 || true

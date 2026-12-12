@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# kinton: the Quickshell wallpaper picker.
+# Installed by kinton's install.sh.
+#
+#   kinton            start it (put this in your autostart)
+#   kinton toggle     open/close the picker
+#   kinton wallhaven  open the picker on Wallhaven
+#   kinton set FILE   set a wallpaper (a name in the wallpaper
+#                      folder, or a path)
+#   kinton current    the wallpaper's path
+#   kinton stop       quit it
+#   kinton log        its log
+set -euo pipefail
+
+# Let Quickshell use its own Qt modules, even in a development session.
+unset QML_IMPORT_PATH QML2_IMPORT_PATH
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kinton"
+if [[ ${1:-} == --version ]]; then echo "Kinton $(<"$cfg/VERSION")"; exit 0; fi
+if [[ -d $cfg/runtime/bin ]]; then export PATH="$cfg/runtime/bin:$PATH"; fi
+if [[ -d $cfg/plugins ]]; then
+    export QT_PLUGIN_PATH="$cfg/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+fi
+case ${1-} in -h | --help | help) ;; *)
+    [[ -f $cfg/shell.qml ]] || { echo "kinton: no config in $cfg (run its setup)" >&2; exit 1; } ;;
+esac
+
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+
+export PATH="$cfg/scripts:$PATH"
+source "$cfg/scripts/platform.sh"
+mkdir -p "$HOME/.cache/kinton"
+if [[ ! -e $HOME/.cache/kinton/wallpaper-favorites.json ]]; then
+    echo '{"favorites":[]}' > "$HOME/.cache/kinton/wallpaper-favorites.json"
+fi
+case ${1-start} in
+    start|toggle|wallhaven|set|current|daemon)
+        export KINTON_BACKEND="${KINTON_BACKEND:-$(detect_backend)}" ;;
+esac
+case ${1-start} in
+    daemon) exec qs -p "$cfg" --no-duplicate -d ;;
+    toggle|wallhaven)
+        qs -p "$cfg" --no-duplicate -d >/dev/null
+        exec qs -p "$cfg" ipc call wallpaper "$1" ;;
+    start)     exec qs -p "$cfg" --no-duplicate ;;
+    set)
+        [[ -n ${2-} ]] || { usage >&2; exit 1; }
+        # A relative path from here, not a name in the wallpaper folder.
+        file=$2
+        [[ $file != /* && -e $file ]] && file=$(realpath "$file")
+        qs -p "$cfg" --no-duplicate -d >/dev/null
+        exec qs -p "$cfg" ipc call wallpaper set "$file" ;;
+    current)
+        case "$KINTON_BACKEND" in
+            dms|noctalia|noctalia4|inir)
+                if jq -e '.wallpaperCommandChosen != true' "$cfg/settings.json" >/dev/null; then
+                    exec "$cfg/scripts/backend" "$KINTON_BACKEND" get
+                fi ;;
+        esac
+        exec qs -p "$cfg" ipc call wallpaper current ;;
+    stop)      exec qs -p "$cfg" kill ;;
+    log)       exec qs -p "$cfg" log ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 1 ;;
+esac

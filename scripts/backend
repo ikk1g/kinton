@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -eu
+source "$(dirname "$0")/platform.sh"
+case "$1:$2" in
+    dms:get) exec dms ipc call wallpaper get ;;
+    dms:set) exec dms ipc call wallpaper set "$3" ;;
+    noctalia:get) exec noctalia msg wallpaper-get ;;
+    noctalia:set) exec noctalia msg wallpaper-set "$3" ;;
+    noctalia4:get)
+        value=$(qs -c noctalia-shell ipc call wallpaper get all)
+        if [[ $value == "{"* ]]; then jq -r "first(.[]) // empty" <<<"$value"; else printf "%s\n" "$value"; fi ;;
+    noctalia4:set) exec qs -c noctalia-shell ipc call wallpaper set "$3" all ;;
+    inir:get)
+        root=$(inir_root)
+        source "$root/scripts/lib/config-path.sh"
+        exec jq -r '.background.wallpaperPath // empty' "$(inir_config_file)" ;;
+    inir:set)
+        root=$(inir_root)
+        exec bash "$root/scripts/colors/switchwall.sh" --image "$3" ;;
+    *) source "$(dirname "$0")/i18n.sh"
+       msg "Backend unavailable: $1" "Gestor no disponible: $1" >&2; exit 1 ;;
+esac

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Pone un wallpaper y recolorea el escritorio con la paleta que da.
+#
+#   omarchy-wallpaper-set FILE
+#
+# Lo que kwepaperpicker llama al elegir una carta: el fondo va por Omarchy
+# (`theme bg set`, con su transición y sus intros) y después se deriva el tema
+# de la paleta del mismo archivo (omarchy-wallpaper-theme).
+#
+# Va en segundo plano y en serie: el picker llama a esto en cada carta que
+# pasa por delante, y un `theme set` a medias se pisaría con el siguiente.
+set -euo pipefail
+
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/wallpaper-set.log
+LOCK=${XDG_RUNTIME_DIR:-/tmp}/omarchy-wallpaper-set.lock
+# El theme se resuelve junto a este script (install.sh deja los dos en
+# ~/.local/bin), y si no, por PATH.
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+THEME=$HERE/omarchy-wallpaper-theme
+[[ -x $THEME ]] || THEME=omarchy-wallpaper-theme
+
+file=${1:-}
+[[ -n $file ]] || { echo "Uso: omarchy-wallpaper-set FILE" >&2; exit 1; }
+[[ -f $file ]] || { echo "omarchy-wallpaper-set: no existe '$file'" >&2; exit 1; }
+
+run() {
+    (
+        flock 9
+        mkdir -p "${LOG%/*}"
+        {
+            printf '=== %s\n' "$file"
+            omarchy theme bg set "$file"
+            "$THEME" "$file"
+        } >>"$LOG" 2>&1
+    ) 9>"$LOCK" </dev/null >/dev/null 2>&1 &
+}
+
+run

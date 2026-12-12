@@ -1,0 +1,24 @@
+Kinton is based on ikk1g/omak4rd (standalone-app), GPL-3.0. Original notice follows.
+
+omak4rd
+-------
+
+Made by ikk1g (https://github.com/ikk1g).
+
+This project is a fork of kwepaperpicker
+(https://github.com/theblack-don/kwepaperpicker), which was extracted from
+dhrruvsharma/shell (https://github.com/dhrruvsharma/shell) at commit 907c877.
+
+The wallpaper picker — the Quickshell config, its cards, Wallhaven search and
+palette preview — comes from that project and remains under the GNU General
+Public License v3. See LICENSE.
+
+Added in this fork:
+
+  scripts/omarchy-wallpaper-set    the default wallpaper command
+  scripts/omarchy-wallpaper-theme  derives an Omarchy theme from the wallpaper
+  the omak4rd name, the Omarchy defaults in settings/SettingsConfig.qml, and
+  the removal of the Noctalia hand-off that the picker used to carry
+
+Copyright (C) 2024-2026 the kwepaperpicker and dhrruvsharma/shell authors.
+Copyright (C) 2026 ikk1g.
