@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/kinton.webp" alt="Kinton — a golden flying cloud" width="360">
+</p>
+
 # Kinton
 
 Kinton is a Wayland wallpaper picker based on [omak4rd standalone](https://github.com/ikk1g/omak4rd/tree/standalone-app). Browse images and videos as a deck of cards, preview the Matugen color palette for each wallpaper, save favorites, or search Wallhaven.
