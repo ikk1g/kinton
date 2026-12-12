@@ -1,58 +1,103 @@
 # Kinton
 
-Selector de fondos para Wayland basado en [omak4rd standalone](https://github.com/ikk1g/omak4rd/tree/standalone-app). Muestra una baraja de imágenes, vídeos y favoritos con paletas de Matugen. Incluye búsqueda en Wallhaven.
+Kinton is a Wayland wallpaper picker based on [omak4rd standalone](https://github.com/ikk1g/omak4rd/tree/standalone-app). Browse images and videos as a deck of cards, preview the Matugen color palette for each wallpaper, save favorites, or search Wallhaven.
 
-## Idioma del instalador · Installer language
+## Quick start
 
-El menú ASCII y los mensajes propios de la instalación y del diagnóstico usan el primer valor no vacío de `KINTON_LANG`, `LC_ALL`, `LC_MESSAGES` y `LANG`. Las variantes de español, como `es_ES` y `es_MX`, activan el español. El resto usa inglés. Puedes forzar el idioma para una ejecución con `KINTON_LANG=es ./setup` o `KINTON_LANG=en ./setup`.
-
-Run `./setup` to detect the system language, or use `KINTON_LANG=en ./setup` for English and `KINTON_LANG=es ./setup` for Spanish. External tools use their own translations.
-
-## Instalar
-
-Para instalar la versión 1.0 desde GitHub, ejecuta en una terminal de Wayland
+To install [Kinton 1.0](https://github.com/ikk1g/kinton/releases/tag/v1.0), run this command as your regular user in a terminal inside your Wayland session.
 
 ```bash
 git clone --branch v1.0 --depth 1 https://github.com/ikk1g/kinton.git && cd kinton && ./setup
 ```
 
-Desde el directorio del proyecto, en una terminal de tu sesión gráfica y como usuario normal, ejecuta `./setup`. El menú muestra la distribución, el compositor y quién gestiona el fondo. Elige **1** para instalar o actualizar. Para instalar directamente usa `./setup --yes`. Con `./setup --yes --no-bind` se omite la edición del compositor.
+The installer shows your distribution, compositor, and active wallpaper manager. Choose **1** to install or update Kinton. If you already have a copy of the project, run `./setup` from its directory.
 
-Se necesita Bash, una sesión Wayland con layer-shell y acceso a Internet si faltan componentes. En Arch y Void el gestor de paquetes puede pedir sudo. Kinton no instala ni reemplaza el compositor ni el shell de escritorio.
+Open **Kinton** from your application menu or press **Super+Alt+W** if the installer registered the shortcut. Put wallpapers directly in `~/Pictures/Wallpapers`, or click the gear icon to choose another folder. If only the lowercase `~/Pictures/wallpapers` directory exists, Kinton uses it.
 
-| Sistema | Instalación |
+## Installation options
+
+Kinton requires Bash and a Wayland session with layer-shell support. You need internet access to download missing components. On Arch and Void, the package manager may ask for your sudo password. Kinton leaves your existing compositor and desktop shell in place.
+
+| Command | Action |
 | --- | --- |
-| Arch y derivados | Pacman, con Quickshell existente si ya está instalado |
-| Void y d77void | XBPS. Si falta WebP, se extrae solo el complemento de la versión correspondiente de Qt, verificando SHA-256 con el índice de XBPS |
-| NixOS | Nix con flakes habilitados para el comando. El entorno queda enlazado en `~/.config/kinton/runtime` y no cambia el perfil ni requiere rebuild |
+| `./setup` | Open the interactive installer |
+| `./setup --yes` | Install without the menu or confirmation prompt |
+| `./setup --yes --no-bind` | Install without editing your compositor configuration |
+| `./setup status` | Detect your platform and session |
+| `./setup doctor` | Check dependencies, installation, and IPC status |
+| `./setup update` | Reinstall from your current local copy |
 
-El instalador añade Material Symbols Rounded si falta, un lanzador en el menú, el comando `~/.local/bin/kinton` y una copia de la aplicación en `~/.config/kinton`. Respeta XDG_CONFIG_HOME y XDG_DATA_HOME. Los ajustes y favoritos sobreviven a la actualización. Si tu terminal no encuentra el comando usa la ruta completa o añade `~/.local/bin` a PATH.
-
-## Usar
-
-Abre **Kinton** desde el menú o pulsa **Super+Alt+W**. Pon los fondos directamente en `~/Pictures/Wallpapers` o cambia la carpeta en el engranaje. Si ya existe solo `~/Pictures/wallpapers`, se utiliza esa carpeta.
-
-| Comando | Función |
+| Distribution | How Kinton installs dependencies |
 | --- | --- |
-| `kinton toggle` | Arrancar si hace falta y abrir o cerrar |
-| `kinton wallhaven` | Abrir la búsqueda en línea |
-| `kinton set "foto.jpg"` | Aplicar por nombre o ruta |
-| `kinton current` | Consultar el fondo |
-| `kinton daemon` | Iniciar en segundo plano |
-| `kinton log` y `kinton stop` | Ver registro o detener |
-| `./setup status` y `./setup doctor` | Detectar la sesión o revisar dependencias e IPC |
-| `./setup update` | Volver a instalar desde esta copia local |
+| Arch Linux and derivatives | Uses pacman and keeps your existing Quickshell installation if available |
+| Void Linux and d77void | Uses XBPS. If WebP support is missing, the installer verifies the package's SHA-256 checksum against the XBPS index and extracts the WebP plugin matching your Qt version |
+| NixOS | Enables flakes for the build command and links the runtime at `~/.config/kinton/runtime`. Your Nix profile stays unchanged, and no system rebuild is required |
 
-## Integración
+The installer adds an application launcher, installs Material Symbols Rounded if needed, copies Kinton to `~/.config/kinton`, and creates the `~/.local/bin/kinton` command. It respects `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. Updates preserve your settings and favorites.
 
-Kinton consulta los servicios cuando arranca. Tienen prioridad DMS, Noctalia 5, Noctalia 4 e iNiR, en ese orden. DMS recibe `dms ipc call wallpaper set`. Noctalia usa [wallpaper-set](https://docs.noctalia.dev/noctalia/v5.2.0/ipc/media-and-ui/) o el IPC de Quickshell en v4. Para iNiR se busca una instancia activa y se llama a [switchwall.sh](https://github.com/snowarch/iNiR/blob/6f808a11527c33e36fbb324b1f52c584bd21c99a/scripts/colors/switchwall.sh) con `--image`. Se mantiene el soporte heredado de Omarchy. Cada gestor determina los formatos admitidos y la aplicación del tema. Una selección global puede cambiar el fondo de todos los monitores.
+If your terminal cannot find `kinton`, use the full path or add `~/.local/bin` to your `PATH`.
 
-Sin gestor reconocido, Quickshell dibuja el fondo y Matugen ejecuta las plantillas que tengas configuradas. Evita otros procesos de fondo simultáneos. Puedes personalizar la orden en el engranaje. Usa `auto` para recuperar la detección, o deja la orden vacía para el modo autónomo. Si cambias de shell en la misma sesión, ejecuta `kinton stop` y después `kinton toggle`.
+### Installer language
 
-El instalador intenta añadir el atajo en Mango, Niri, Hyprland (Lua o hyprlang) o Umbriel. En modo autónomo también añade el arranque. Guarda una copia previa en `~/.config/kinton/backups`. Comprueba conflictos habituales, aunque configuraciones generadas, variables e inclusiones externas pueden requerir revisión. No sustituye enlaces de Home Manager ni crea una tabla de atajos de Umbriel que eliminaría sus valores predeterminados. En estos casos usa el lanzador y registra en tu configuración declarativa `~/.local/bin/kinton toggle` y, para el inicio autónomo, `~/.local/bin/kinton daemon`. El arranque XDG de respaldo depende del gestor de sesión.
+The ASCII menu, installer messages, and diagnostics use the first nonempty value in this order, `KINTON_LANG`, `LC_ALL`, `LC_MESSAGES`, then `LANG`. Spanish locales such as `es_ES` and `es_MX` select Spanish. All other locales default to English. External tools use their own translations.
 
-## Verificación y alcance
+You can override the language for a single run.
 
-Ejecuta `tests/check.sh` para comprobar detección, adaptadores simulados, generación de configuraciones, conflictos y reinstalación. Si hay Niri o luac en PATH, también se valida KDL o Lua. Se ha probado la sesión real en d77void con Mango y DMS. Los demás escritorios requieren pruebas en sesión antes de dar por verificada cada combinación. El menú indica compatibilidad por plataforma y el instalador comprueba el IPC tras arrancar.
+```bash
+KINTON_LANG=en ./setup  # English
+KINTON_LANG=es ./setup  # Spanish
+```
 
-El menú y la separación de detección, dependencias y diagnóstico se inspiran en [iNiR](https://github.com/snowarch/iNiR/tree/6f808a11527c33e36fbb324b1f52c584bd21c99a/sdata/lib). Licencia GPL-3.0. Véanse LICENSE y NOTICE.
+## Commands
+
+| Command | Action |
+| --- | --- |
+| `kinton toggle` | Open or close the picker, starting Kinton if needed |
+| `kinton wallhaven` | Open Wallhaven search |
+| `kinton set "photo.jpg"` | Set a wallpaper by filename or path |
+| `kinton current` | Print the current wallpaper path |
+| `kinton daemon` | Start Kinton in the background |
+| `kinton log` | View the log |
+| `kinton stop` | Stop Kinton |
+| `kinton --version` | Print the installed version |
+
+## Desktop integration
+
+Kinton checks for active wallpaper managers at startup and uses the first match in the following order.
+
+| Manager | How Kinton applies a wallpaper |
+| --- | --- |
+| DMS | Runs `dms ipc call wallpaper set` |
+| Noctalia 5 | Calls [`noctalia msg wallpaper-set`](https://docs.noctalia.dev/noctalia/v5.2.0/ipc/media-and-ui/) |
+| Noctalia 4 | Uses the Noctalia shell's Quickshell IPC interface |
+| iNiR | Calls the active installation's [switchwall.sh](https://github.com/snowarch/iNiR/blob/6f808a11527c33e36fbb324b1f52c584bd21c99a/scripts/colors/switchwall.sh) with `--image` |
+| Omarchy | Uses the wallpaper and theme scripts inherited from omak4rd |
+
+Each manager determines which formats it supports and how it applies desktop colors. A global selection may change the wallpaper on every monitor.
+
+If Kinton finds no supported manager, Quickshell draws the wallpaper and Matugen runs your configured templates. Avoid running another wallpaper service in this mode.
+
+To override detection, open settings with the gear icon and edit the wallpaper command. Enter `auto` to restore automatic detection or clear the field for standalone mode. If you switch desktop shells during a session, run `kinton stop` followed by `kinton toggle` to detect the new shell.
+
+### Keyboard shortcuts and autostart
+
+The installer tries to register **Super+Alt+W** on Mango, Niri, Hyprland (Lua or hyprlang), and Umbriel. In standalone mode it also configures autostart. Before editing a compositor file, it saves a backup in `~/.config/kinton/backups`.
+
+The installer checks for common shortcut conflicts. Generated configurations, variables, and external includes may need manual review. It preserves Home Manager symlinks and avoids creating an Umbriel keybindings table that would replace the built-in shortcuts.
+
+If automatic integration is unavailable, use the application launcher or add these commands to your declarative configuration.
+
+- Bind your preferred shortcut to `~/.local/bin/kinton toggle`.
+- For standalone mode, run `~/.local/bin/kinton daemon` at login. The XDG autostart fallback depends on your session manager.
+
+## Testing and compatibility
+
+Run `./tests/check.sh` to test language selection, platform detection, simulated wallpaper managers, configuration generation, shortcut conflicts, and repeat installations. If `niri` or `luac` is on your `PATH`, the tests also validate the generated KDL or Lua configuration.
+
+Kinton has been tested in a live d77void session with Mango and DMS. Other combinations still need live testing. The installer reports platform compatibility based on detection and checks that Kinton responds over IPC after startup.
+
+## Credits and license
+
+[iNiR](https://github.com/snowarch/iNiR/tree/6f808a11527c33e36fbb324b1f52c584bd21c99a/sdata/lib) inspired the installer menu and the separation of platform detection, dependency installation, and diagnostics.
+
+Kinton is licensed under GPL-3.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.
