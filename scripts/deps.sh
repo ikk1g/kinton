@@ -22,9 +22,24 @@ install_deps() {
             if ((${#missing[@]})); then sudo pacman -S --needed --noconfirm "${missing[@]}"; fi
         else
             xbps-query -p pkgver qt6-multimedia &>/dev/null || missing+=(qt6-multimedia)
+            # DMS is a separate Qt process. Prefer the system codec when
+            # we cannot safely adjust the standard Mango launch command.
+            local mango="${XDG_CONFIG_HOME:-$HOME/.config}/mango/config.conf"
+            if [[ $backend == dms && ! -e /usr/lib/qt6/plugins/imageformats/libqwebp.so ]]; then
+                if [[ $wm == mango && $integrate == 1 && -w $mango && ! -L $mango &&
+                      $data =~ ^[a-zA-Z0-9_./-]+$ ]] &&
+                    { grep -Eq '^[[:blank:]]*exec_once[[:blank:]]*=[[:blank:]]*dms run[[:blank:]]*$' "$mango" ||
+                      grep -Fxq "exec_once=env QT_PLUGIN_PATH=$data/qt6-webp/plugins dms run" "$mango"; }; then
+                    export KINTON_DMS_WEBP=1
+                else
+                    missing+=(qt6-imageformats)
+                fi
+            fi
             if ((${#missing[@]})); then sudo xbps-install -Sy "${missing[@]}"; fi
             if [[ ! -e /usr/lib/qt6/plugins/imageformats/libqwebp.so ]]; then
                 void_webp
+            elif [[ -f $cfg/plugins/imageformats/libqwebp.so.package ]]; then
+                rm -f "$cfg/plugins/imageformats/libqwebp.so"{,.package}
             fi
         fi
     fi

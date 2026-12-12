@@ -8,10 +8,10 @@ Kinton is a Wayland wallpaper picker based on [omak4rd standalone](https://githu
 
 ## Quick start
 
-To install [Kinton 1.0](https://github.com/ikk1g/kinton/releases/tag/v1.0), run this command as your regular user in a terminal inside your Wayland session.
+To install [Kinton 1.01](https://github.com/ikk1g/kinton/releases/tag/v1.01), run this command as your regular user in a terminal inside your Wayland session.
 
 ```bash
-git clone --branch v1.0 --depth 1 https://github.com/ikk1g/kinton.git && cd kinton && ./setup
+git clone --branch v1.01 --depth 1 https://github.com/ikk1g/kinton.git && cd kinton && ./setup
 ```
 
 The installer shows your distribution, compositor, and active wallpaper manager. Choose **1** to install or update Kinton. If you already have a copy of the project, run `./setup` from its directory.
@@ -40,6 +40,12 @@ Kinton requires Bash and a Wayland session with layer-shell support. You need in
 The installer adds an application launcher, installs Material Symbols Rounded if needed, copies Kinton to `~/.config/kinton`, and creates the `~/.local/bin/kinton` command. It respects `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. Updates preserve your settings and favorites.
 
 If your terminal cannot find `kinton`, use the full path or add `~/.local/bin` to your `PATH`.
+
+### WebP wallpapers on Void and d77void
+
+Kinton and DMS load Qt image plugins separately. If the system WebP plugin is missing and Mango starts DMS with `exec_once=dms run`, setup shares the verified plugin with DMS and backs up the startup configuration. Sign out and back in once if setup changes the launch command. Your original WebP files stay untouched.
+
+With a custom DMS startup command, another compositor, or `--no-bind`, setup uses the XBPS package `qt6-imageformats` instead. This may require sudo.
 
 ### Installer language
 

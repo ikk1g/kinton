@@ -96,6 +96,7 @@ if [[ -e $data/applications/kinton.desktop ]] && ! grep -Fq "$bin" "$data/applic
 fi
 mkdir -p "$cfg" "$HOME/.local/bin" "$data/applications"
 touch "$cfg/.kinton"
+unset KINTON_DMS_WEBP
 install_deps
 backend=$(detect_backend)
 if [[ -f $cfg/shell.qml ]]; then qs -p "$cfg" kill &>/dev/null || true; fi

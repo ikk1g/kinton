@@ -97,3 +97,42 @@ app.main("hyprland","1")
 assert "kinton" not in path.read_text()
 print("OK · configuración, reinstalación y conflictos")
 PY
+
+# A fresh Mango install and an upgrade from a custom Kinton shortcut.
+export KINTON_BACKEND=dms KINTON_DMS_WEBP=1
+printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/mmsg"
+chmod +x "$tmp/bin/mmsg"
+python3 - <<'PY'
+from scripts import integrate as app
+path = app.config / "mango/config.conf"
+path.parent.mkdir()
+src = app.config / "kinton/plugins/imageformats/libqwebp.so"
+src.parent.mkdir(parents=True)
+src.write_bytes(b"fixture")
+target = app.data / "qt6-webp/plugins/imageformats/libqwebp.so"
+original = "exec_once=dms run\n"
+path.write_text(original)
+app.main("mango", "0")
+assert path.read_text() == original and not target.exists()
+app.main("mango", "1")
+assert target.read_bytes() == src.read_bytes()
+assert any(p.read_text() == original for p in (app.config/"kinton/backups").glob("mango-*"))
+first = path.read_text()
+assert first.count("QT_PLUGIN_PATH=") == 1 and first.count(" toggle") == 1
+app.main("mango", "1")
+assert first == path.read_text()
+shortcut = f"bind=SUPER,w,spawn,{app.exe} toggle\n"
+path.write_text(original + shortcut)
+src.write_bytes(b"updated")
+app.main("mango", "1")
+assert path.read_text().endswith(shortcut) and path.read_text().count(" toggle") == 1
+assert target.read_bytes() == b"updated"
+path.write_text("exec_once=dms run --hidden\n")
+try:
+    app.share_webp()
+except ValueError:
+    assert path.read_text() == "exec_once=dms run --hidden\n"
+else:
+    raise AssertionError("Unexpected change to custom startup")
+print("OK · WebP, Mango, DMS")
+PY

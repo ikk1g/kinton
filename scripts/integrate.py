@@ -103,6 +103,11 @@ def integrate(wm, standalone):
                 if re.search(r"(?:super|mod|mainmod)[ +\u0022.]*alt[ +,]+w\b|alt[ +]+(?:super|mod)[ +,]+w\b", line):
                     raise ValueError(msg(f"{key} may already be in use in {p}", f"{key} puede estar ocupado en {p}"))
     new = render(wm, text, standalone)
+    backup = replace_config(path, text, new, wm)
+    print(msg(f"Shortcut {key} · backup in {backup}", f"Atajo {key} · copia en {backup}"))
+
+
+def replace_config(path, text, new, wm):
     backup = config / "kinton/backups" / (wm+"-"+str(time.time_ns()))
     backup.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(path, backup)
@@ -126,7 +131,35 @@ def integrate(wm, standalone):
             raise
     finally:
         tmp.unlink(missing_ok=True)
-    print(msg(f"Shortcut {key} · backup in {backup}", f"Atajo {key} · copia en {backup}"))
+    return backup
+
+
+def share_webp():
+    path = config / "mango/config.conf"
+    if path.is_symlink() or not os.access(path, os.W_OK):
+        raise ValueError(msg("Cannot edit Mango startup", "No se puede editar el inicio de Mango"))
+    text = path.read_text()
+    plugins = data / "qt6-webp/plugins"
+    launch = f"exec_once=env QT_PLUGIN_PATH={plugins} dms run"
+    new = text
+    if launch not in text.splitlines():
+        new, count = re.subn(r"(?m)^[ \t]*exec_once[ \t]*=[ \t]*dms run[ \t]*$", launch, text)
+        if count != 1:
+            raise ValueError(msg("Check DMS startup in Mango", "Revisa el inicio de DMS en Mango"))
+    source = config / "kinton/plugins/imageformats/libqwebp.so"
+    target = plugins / "imageformats/libqwebp.so"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Replace atomically. DMS may still have the previous library mapped.
+    if not target.is_file() or source.read_bytes() != target.read_bytes():
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            staged = Path(tmp) / target.name
+            shutil.copy2(source, staged)
+            staged.replace(target)
+    if new != text:
+        backup = replace_config(path, text, new, "mango")
+        print(msg(f"DMS startup backup in {backup}", f"Copia del inicio de DMS en {backup}"))
+        print(msg("Sign out and back in to enable WebP in DMS.",
+                  "Cierra y vuelve a iniciar sesión para activar WebP en DMS."))
 
 
 def main(wm, bind):
@@ -141,6 +174,8 @@ def main(wm, bind):
     standalone = os.environ.get("KINTON_BACKEND") == "standalone"
     if bind == "1":
         try:
+            if wm == "mango" and os.getenv("KINTON_DMS_WEBP") == "1" and os.getenv("KINTON_BACKEND") == "dms":
+                share_webp()
             integrate(wm, standalone)
             return
         except (OSError, ValueError, subprocess.CalledProcessError) as err:
