@@ -100,7 +100,7 @@ unset KINTON_DMS_WEBP
 install_deps
 backend=$(detect_backend)
 if [[ -f $cfg/shell.qml ]]; then qs -p "$cfg" kill &>/dev/null || true; fi
-tar --exclude=__pycache__ --exclude=colors/Colors.json -cf - bin colors components modules scripts services settings shaders shell.qml LICENSE NOTICE VERSION | tar -C "$cfg" -xf -
+tar --exclude=__pycache__ --exclude=colors/Colors.json -cf - assets/kinton.png bin colors components modules scripts services settings shaders shell.qml LICENSE NOTICE VERSION | tar -C "$cfg" -xf -
 ln -sfn "$cfg/bin/kinton" "$bin"
 KINTON_BACKEND="$backend" python3 scripts/integrate.py "$wm" "$integrate"
 "$bin" daemon

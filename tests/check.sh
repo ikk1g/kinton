@@ -86,6 +86,8 @@ path=app.config/"hypr/hyprland.conf"
 path.parent.mkdir()
 path.write_text("bind = SUPER, T, exec, kitty\n")
 app.main("hyprland","1")
+assert "Icon=kinton\n" in (app.data/"applications/kinton.desktop").read_text()
+assert (app.data/"icons/hicolor/512x512/apps/kinton.png").read_bytes() == Path("assets/kinton.png").read_bytes()
 first=path.read_text()
 settings=app.config/"kinton/settings.json"
 settings.write_text('{"wallpaperDir":"/custom"}')

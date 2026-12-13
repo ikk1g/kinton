@@ -28,9 +28,9 @@ Name=Kinton
 Comment=Wallpaper picker
 Comment[es]=Selector de fondos de pantalla
 Exec="{exe}" {action}
-Icon=preferences-desktop-wallpaper
+Icon=kinton
 Terminal=false
-Categories=Utility;Graphics;
+Categories=Utility;
 """)
 
 
@@ -170,7 +170,15 @@ def main(wm, bind):
     settings = config / "kinton/settings.json"
     if not settings.exists():
         settings.write_text(json.dumps({"wallpaperDir":"~/"+str(folder.relative_to(home))}))
+    icon = data / "icons/hicolor/512x512/apps/kinton.png"
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "assets/kinton.png", icon)
     desktop(data/"applications/kinton.desktop", "toggle")
+    # Refresh the user icon cache after upgrades without restarting the shell.
+    if shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", str(data / "icons/hicolor")], check=False)
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(data / "applications")], check=False)
     standalone = os.environ.get("KINTON_BACKEND") == "standalone"
     if bind == "1":
         try:

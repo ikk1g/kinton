@@ -8,10 +8,10 @@ Kinton is a Wayland wallpaper picker based on [omak4rd standalone](https://githu
 
 ## Quick start
 
-To install [Kinton 1.01](https://github.com/ikk1g/kinton/releases/tag/v1.01), run this command as your regular user in a terminal inside your Wayland session.
+To install [Kinton 1.02](https://github.com/ikk1g/kinton/releases/tag/v1.02), run this command as your regular user in a terminal inside your Wayland session.
 
 ```bash
-git clone --branch v1.01 --depth 1 https://github.com/ikk1g/kinton.git && cd kinton && ./setup
+git clone --branch v1.02 --depth 1 https://github.com/ikk1g/kinton.git && cd kinton && ./setup
 ```
 
 The installer shows your distribution, compositor, and active wallpaper manager. Choose **1** to install or update Kinton. If you already have a copy of the project, run `./setup` from its directory.

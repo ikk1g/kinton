@@ -1,3 +1,21 @@
+# Kinton 1.02
+
+Kinton now uses the golden cloud from the project README as its application launcher icon.
+
+- The installer adds a transparent 512 × 512 PNG to the user's hicolor icon theme.
+- New installations and upgrades refresh the icon and desktop application caches when the relevant tools are available.
+- The launcher now appears under Utilities to avoid duplicate menu entries.
+
+Download [kinton-1.02.tar.gz](https://github.com/ikk1g/kinton/releases/download/v1.02/kinton-1.02.tar.gz) and run these commands from the download directory in a Wayland session.
+
+```bash
+tar -xzf kinton-1.02.tar.gz
+cd kinton-1.02
+./setup
+```
+
+Choose **1** to install or update. If your launcher still shows the previous icon, restart the launcher or sign out and back in.
+
 # Kinton 1.01
 
 ## WebP wallpapers in DMS on Void Linux
